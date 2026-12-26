@@ -943,12 +943,15 @@
 
     async function initCloudSync() {
       try {
-        if (typeof __firebase_config === 'undefined') {
-          setSyncUI('offline', 'Local Only');
-          return;
-        }
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = {
+          apiKey: "AIzaSyAjb-3Udz2gjnX2KcROSvNca71EJPYk1R0",
+          authDomain: "splitbills-home.firebaseapp.com",
+          projectId: "splitbills-home",
+          storageBucket: "splitbills-home.firebasestorage.app",
+          messagingSenderId: "287499886426",
+          appId: "1:287499886426:web:e547022057abad2a4e5d63"
+        };
+        const appId = 'splitbills-home';
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
