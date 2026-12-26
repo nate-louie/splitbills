@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitBills — Nathan & Bryan Monthly Split</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+    }
+    /* Custom toggle switch */
+    .toggle-checkbox:checked {
+      right: 0;
+      border-color: #059669;
+    }
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #059669;
+    }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl transition-all duration-300">
+    <span id="toast-icon">✅</span>
+    <span id="toast-msg">Saved!</span>
+  </div>
+
+  <!-- Share / Import Modal -->
+  <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Share or Import Expenses</h3>
+        <button id="close-share-modal" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">1. Share Code (Send to Bryan)</label>
+          <p class="text-xs text-slate-500 mb-2">Copy this snapshot code and text/email it to Bryan so he can load your exact numbers on his computer.</p>
+          <div class="flex gap-2">
+            <input id="share-code-output" type="text" readonly class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-600 focus:outline-none" />
+            <button id="copy-code-btn" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition shrink-0">Copy Code</button>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">2. Import Code</label>
+          <p class="text-xs text-slate-500 mb-2">Paste a <code class="bg-slate-100 px-1 rounded">SPLITBILLS:...</code> code below to load shared expenses.</p>
+          <textarea id="import-code-input" rows="3" placeholder="Paste SPLITBILLS:... code here" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"></textarea>
+          <button id="import-code-btn" class="mt-2 w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition">Load Expenses from Code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- Header -->
+    <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-600/25 shrink-0">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-slate-900">SplitBills</h1>
+          <p class="text-xs font-medium text-slate-500">Nathan and Bryan 50/50 Monthly Split</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Live Sync Status Badge -->
+        <div id="sync-status" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 shadow-sm">
+          <span id="sync-dot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="sync-text">Connecting...</span>
+        </div>
+
+        <!-- Share Link / Code Button -->
+        <button id="share-btn" class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 transition">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+          Share Link
+        </button>
+
+        <!-- Save Button -->
+        <button id="save-btn" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+          Save
+        </button>
+
+        <!-- Month Selector -->
+        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white px-2 py-1.5 shadow-sm">
+          <button id="prev-month" class="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition" title="Previous Month">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <span id="current-month-label" class="min-w-[130px] text-center text-sm font-bold text-slate-800 px-2">December 2026</span>
+          <button id="next-month" class="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition" title="Next Month">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 4 Top Stat Cards -->
+    <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Gross Total</p>
+        <p id="stat-gross" class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">$0.00</p>
+        <p id="stat-count" class="mt-1 text-xs font-medium text-slate-500">0 items added</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">50/50 Split</p>
+        <p id="stat-half" class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">$0.00</p>
+        <p class="mt-1 text-xs font-medium text-slate-500">Gross total ÷ 2</p>
+      </div>
+
+      <div class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Internet Credit</p>
+        <p id="stat-credit" class="mt-1.5 text-2xl font-extrabold tracking-tight text-emerald-600">-$80.00</p>
+        <p id="stat-credit-sub" class="mt-1 text-xs font-medium text-slate-500">Brother's bill active</p>
+      </div>
+
+      <div id="stat-final-card" class="rounded-2xl bg-indigo-600 p-5 text-white shadow-lg shadow-indigo-600/20">
+        <p id="stat-final-label" class="text-[11px] font-bold uppercase tracking-wider text-indigo-100">Bryan Owes Nathan</p>
+        <p id="stat-final" class="mt-1.5 text-2xl font-extrabold tracking-tight">$0.00</p>
+        <p id="stat-final-sub" class="mt-1 text-xs font-medium text-indigo-100">After internet credit &amp; splits</p>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- Left Column -->
+      <div class="space-y-6 lg:col-span-7">
+
+        <!-- Add Monthly Expense Card -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 id="form-title" class="text-base font-extrabold text-slate-900">Add Monthly Expense</h2>
+            <button id="cancel-edit-btn" class="hidden text-xs font-semibold text-rose-600 hover:underline">Cancel Edit</button>
+          </div>
+
+          <!-- Quick-Add Pills -->
+          <p class="text-xs font-medium text-slate-500 mb-2">Quick-add common bills:</p>
+          <div class="flex flex-wrap gap-2 mb-5">
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Electric Bill" data-cat="Utilities">⚡ Electric</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Gas Utility Bill" data-cat="Utilities">🔥 Gas Bill</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Water Bill" data-cat="Utilities">💧 Water</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Trash Service" data-cat="Utilities">🗑️ Trash</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Groceries" data-cat="Groceries">🛒 Groceries</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Restaurants" data-cat="Restaurants">🍽️ Restaurants</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Food" data-cat="Food">🍔 Food</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Gas" data-cat="Gas">⛽ Gas</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Cat Stuff" data-cat="Cat Stuff">🐱 Cat Stuff</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Gifts" data-cat="Gifts">🎁 Gifts</button>
+            <button type="button" class="quick-pill rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition" data-name="Entertainment" data-cat="Entertainment">🎬 Entertainment</button>
+          </div>
+
+          <form id="expense-form" class="space-y-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div class="sm:col-span-5">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Item / Bill Name</label>
+                <input id="item-name" type="text" required placeholder="e.g. Electric Bill" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+              </div>
+
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Amount ($)</label>
+                <div class="relative">
+                  <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">$</span>
+                  <input id="item-amount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full rounded-xl border border-slate-200 pl-7 pr-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
+                </div>
+              </div>
+
+              <div class="sm:col-span-4">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                <select id="item-category" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                  <option value="Utilities">Utilities</option>
+                  <option value="Groceries">Groceries</option>
+                  <option value="Restaurants">Restaurants</option>
+                  <option value="Food">Food</option>
+                  <option value="Gas">Gas</option>
+                  <option value="Cat Stuff">Cat Stuff</option>
+                  <option value="Gifts">Gifts</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div class="w-full sm:w-52">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Paid By</label>
+                <select id="item-payer" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                  <option value="Nathan">Nathan (default)</option>
+                  <option value="Bryan">Bryan (subtract 50%)</option>
+                </select>
+              </div>
+
+              <button id="submit-btn" type="submit" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                Add Expense
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Brother's Cable Internet Bill Toggle Card -->
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-sm flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">Brother's Cable Internet Bill</h3>
+              <span id="credit-badge" class="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800">Applied</span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-600">Subtracted from the gross total before splitting 50/50.</p>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="relative w-28">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-emerald-700">$</span>
+              <input id="internet-credit-input" type="number" step="0.01" min="0" value="80.00" class="w-full rounded-xl border border-emerald-300 bg-white pl-7 pr-2.5 py-1.5 text-sm font-bold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
+            </div>
+            <label class="relative inline-flex cursor-pointer items-center">
+              <input id="internet-credit-toggle" type="checkbox" checked class="peer sr-only" />
+              <div class="h-6 w-11 rounded-full bg-slate-300 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-emerald-600 peer-checked:after:translate-x-full"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Monthly Expenses List -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Monthly Expenses</h2>
+              <p id="list-month-label" class="text-xs font-medium text-slate-400">December 2026</p>
+            </div>
+            <button id="clear-all-btn" class="text-xs font-bold text-rose-600 hover:text-rose-700 transition">Clear All</button>
+          </div>
+
+          <div id="expense-list" class="divide-y divide-slate-100">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Dark-Headed Itemized Summary Receipt -->
+      <div class="lg:col-span-5">
+        <div class="sticky top-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <!-- Dark Header -->
+          <div class="bg-slate-900 px-6 py-5 text-white">
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Itemized Summary</p>
+              <span class="rounded-full border border-indigo-400/30 bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-200">50 / 50 Split</span>
+            </div>
+            <h2 id="receipt-month-label" class="mt-1 text-xl font-extrabold tracking-tight">December 2026</h2>
+          </div>
+
+          <div class="p-6">
+            <!-- Table Header -->
+            <div class="grid grid-cols-12 border-b border-slate-200 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div class="col-span-6">Item</div>
+              <div class="col-span-3 text-right">Total</div>
+              <div class="col-span-3 text-right">÷ 2</div>
+            </div>
+
+            <!-- Receipt Rows -->
+            <div id="receipt-items" class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Numbered Math Breakdown -->
+            <div class="mt-5 space-y-2.5 border-t border-slate-200 pt-4 text-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-medium text-slate-600">1. Gross Subtotal</span>
+                <div class="text-right">
+                  <div id="receipt-gross" class="font-bold text-slate-900">$0.00</div>
+                  <div id="receipt-gross-each" class="text-[11px] text-slate-400">$0.00 each</div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-emerald-600">
+                <span class="font-medium">2. Minus Brother's internet bill</span>
+                <span id="receipt-credit" class="font-bold">-$80.00</span>
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+                <div class="font-bold uppercase tracking-wider text-slate-500">3. Final Settlement Math</div>
+                <div class="flex items-center justify-between text-slate-600">
+                  <span>Nathan's share of items (50%)</span>
+                  <span id="calc-nathan-share" class="font-semibold text-slate-800">$0.00</span>
+                </div>
+                <div class="flex items-center justify-between text-emerald-700">
+                  <span>Less Bryan's share of items (50%)</span>
+                  <span id="calc-bryan-share" class="font-semibold">-$0.00</span>
+                </div>
+                <div class="flex items-center justify-between text-emerald-700">
+                  <span>Less internet credit (50%)</span>
+                  <span id="calc-credit-half" class="font-semibold">-$40.00</span>
+                </div>
+                <div class="flex items-center justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
+                  <span id="calc-formula-label">Balance (Bryan − Nathan)</span>
+                  <span id="calc-formula-result">$0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Final Split Box -->
+            <div class="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4">
+              <div class="flex items-center justify-between mb-3">
+                <span id="receipt-settlement-label" class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">Bryan Owes Nathan</span>
+                <span id="receipt-settlement-amount" class="text-xl font-extrabold text-indigo-700">$0.00</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="rounded-lg border border-indigo-100 bg-white px-3 py-2">
+                  <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Nathan Paid</p>
+                  <p id="split-nathan-paid" class="text-sm font-extrabold text-slate-900">$0.00</p>
+                </div>
+                <div class="rounded-lg border border-indigo-100 bg-white px-3 py-2">
+                  <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bryan Paid (+Credit)</p>
+                  <p id="split-bryan-paid" class="text-sm font-extrabold text-slate-900">$0.00</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-5 grid grid-cols-2 gap-3">
+              <button id="copy-summary-btn" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                Copy Summary
+              </button>
+              <button id="print-btn" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                Print / PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'splitbills_nathan_bryan_v1';
+
+    const CAT_BADGES = {
+      'Utilities': 'bg-sky-50 text-sky-700 border-sky-200',
+      'Groceries': 'bg-amber-50 text-amber-700 border-amber-200',
+      'Restaurants': 'bg-rose-50 text-rose-700 border-rose-200',
+      'Food': 'bg-orange-50 text-orange-700 border-orange-200',
+      'Gas': 'bg-teal-50 text-teal-700 border-teal-200',
+      'Cat Stuff': 'bg-pink-50 text-pink-700 border-pink-200',
+      'Gifts': 'bg-purple-50 text-purple-700 border-purple-200',
+      'Entertainment': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      'Other': 'bg-slate-100 text-slate-700 border-slate-200'
+    };
+
+    function getActualCurrentMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthLabel(key) {
+      const [y, m] = key.split('-').map(Number);
+      return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function shiftMonth(key, delta) {
+      const [y, m] = key.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatCurrency(val) {
+      const num = Number(val) || 0;
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function createDefaultMonthData() {
+      return {
+        items: [],
+        creditAmount: 80.00,
+        applyCredit: true
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && parsed.months) {
+            parsed.currentMonth = getActualCurrentMonthKey();
+            if (!parsed.months[parsed.currentMonth]) {
+              parsed.months[parsed.currentMonth] = createDefaultMonthData();
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {}
+
+      const currentMonth = getActualCurrentMonthKey();
+      return {
+        currentMonth,
+        months: {
+          [currentMonth]: {
+            items: [
+              { id: 'sample-1', name: 'Electric Bill', amount: 212.11, category: 'Utilities', payer: 'Nathan' },
+              { id: 'sample-2', name: "Parent's Ramen Dinner", amount: 112.00, category: 'Restaurants', payer: 'Nathan' }
+            ],
+            creditAmount: 80.00,
+            applyCredit: true
+          }
+        }
+      };
+    }
+
+    let state = loadState();
+    let editingId = null;
+
+    // Expose state & helpers for the Firebase cloud sync module
+    window.state = state;
+    window.render = render;
+    window.applyCloudState = function(cloudData) {
+      if (!cloudData || !cloudData.months) return;
+      const viewedMonth = state.currentMonth;
+      state = cloudData;
+      // Preserve whichever month the user is currently viewing
+      if (viewedMonth) {
+        state.currentMonth = viewedMonth;
+      }
+      if (!state.months[state.currentMonth]) {
+        state.months[state.currentMonth] = createDefaultMonthData();
+      }
+      window.state = state;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      render();
+    };
+
+    function getCurrentData() {
+      if (!state.months[state.currentMonth]) {
+        state.months[state.currentMonth] = createDefaultMonthData();
+      }
+      return state.months[state.currentMonth];
+    }
+
+    function saveState(showNotice = false) {
+      window.state = state;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      if (typeof window.pushStateToCloud === 'function') {
+        window.pushStateToCloud(state, showNotice);
+      } else if (showNotice) {
+        showToast('Saved locally!');
+      }
+    }
+
+    let toastTimer;
+    function showToast(msg, icon = '✅') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 2600);
+    }
+
+    function calculateTotals(data) {
+      let gross = 0;
+      let nathanPaid = 0;
+      let bryanPaid = 0;
+
+      for (const it of data.items) {
+        const amt = Number(it.amount) || 0;
+        gross += amt;
+        if (it.payer === 'Bryan') {
+          bryanPaid += amt;
+        } else {
+          nathanPaid += amt;
+        }
+      }
+
+      const creditVal = Math.max(0, Number(data.creditAmount) || 0);
+      const appliedCredit = data.applyCredit ? creditVal : 0;
+      const halfGross = gross / 2;
+      const net = gross - appliedCredit;
+
+      // Nathan pays X -> Bryan owes +X/2
+      // Bryan pays Y -> subtracts -Y/2 from what Bryan owes Nathan
+      // Internet credit C -> subtracts -C/2 from what Bryan owes Nathan
+      const bryanOwesNathan = (nathanPaid - bryanPaid - appliedCredit) / 2;
+
+      return { gross, nathanPaid, bryanPaid, creditVal, appliedCredit, halfGross, net, bryanOwesNathan };
+    }
+
+    function render() {
+      const data = getCurrentData();
+      const monthLabel = formatMonthLabel(state.currentMonth);
+      const totals = calculateTotals(data);
+
+      // Month Labels
+      document.getElementById('current-month-label').textContent = monthLabel;
+      document.getElementById('list-month-label').textContent = monthLabel;
+      document.getElementById('receipt-month-label').textContent = monthLabel;
+
+      // Top Stat Cards
+      document.getElementById('stat-gross').textContent = formatCurrency(totals.gross);
+      document.getElementById('stat-count').textContent = `${data.items.length} item${data.items.length === 1 ? '' : 's'} added`;
+      document.getElementById('stat-half').textContent = formatCurrency(totals.halfGross);
+      document.getElementById('stat-credit').textContent = data.applyCredit ? `-${formatCurrency(totals.creditVal)}` : '$0.00';
+      document.getElementById('stat-credit-sub').textContent = data.applyCredit ? "Brother's bill active" : 'Credit paused';
+
+      // Settlement Card & Receipt Labels
+      const finalCard = document.getElementById('stat-final-card');
+      const finalLabel = document.getElementById('stat-final-label');
+      const finalAmount = document.getElementById('stat-final');
+      const finalSub = document.getElementById('stat-final-sub');
+      const recSettleLabel = document.getElementById('receipt-settlement-label');
+      const recSettleAmount = document.getElementById('receipt-settlement-amount');
+
+      if (Math.abs(totals.bryanOwesNathan) < 0.005) {
+        finalCard.className = 'rounded-2xl bg-slate-800 p-5 text-white shadow-lg shadow-slate-800/20';
+        finalLabel.textContent = 'All Settled Up';
+        finalAmount.textContent = '$0.00';
+        finalSub.textContent = 'Neither owes anything';
+        recSettleLabel.textContent = 'All Settled Up';
+        recSettleAmount.textContent = '$0.00';
+      } else if (totals.bryanOwesNathan > 0) {
+        finalCard.className = 'rounded-2xl bg-indigo-600 p-5 text-white shadow-lg shadow-indigo-600/20';
+        finalLabel.textContent = 'Bryan Owes Nathan';
+        finalAmount.textContent = formatCurrency(totals.bryanOwesNathan);
+        finalSub.textContent = 'After internet credit & splits';
+        recSettleLabel.textContent = 'Bryan Owes Nathan';
+        recSettleAmount.textContent = formatCurrency(totals.bryanOwesNathan);
+      } else {
+        finalCard.className = 'rounded-2xl bg-emerald-600 p-5 text-white shadow-lg shadow-emerald-600/20';
+        finalLabel.textContent = 'Nathan Owes Bryan';
+        finalAmount.textContent = formatCurrency(Math.abs(totals.bryanOwesNathan));
+        finalSub.textContent = 'Bryan paid more this month';
+        recSettleLabel.textContent = 'Nathan Owes Bryan';
+        recSettleAmount.textContent = formatCurrency(Math.abs(totals.bryanOwesNathan));
+      }
+
+      // Internet Credit Controls
+      const creditInput = document.getElementById('internet-credit-input');
+      if (document.activeElement !== creditInput) {
+        creditInput.value = totals.creditVal.toFixed(2);
+      }
+      document.getElementById('internet-credit-toggle').checked = !!data.applyCredit;
+      const badge = document.getElementById('credit-badge');
+      if (data.applyCredit) {
+        badge.textContent = 'Applied';
+        badge.className = 'rounded-full bg-emerald-200/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800';
+      } else {
+        badge.textContent = 'Paused';
+        badge.className = 'rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600';
+      }
+
+      // Expense List
+      const listEl = document.getElementById('expense-list');
+      if (data.items.length === 0) {
+        listEl.innerHTML = `<div class="py-10 text-center text-sm text-slate-400">No expenses added for ${monthLabel} yet. Add your first bill above!</div>`;
+      } else {
+        listEl.innerHTML = data.items.map(it => {
+          const catClass = CAT_BADGES[it.category] || CAT_BADGES['Other'];
+          const payerBadge = it.payer === 'Bryan'
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Paid by Bryan</span>`
+            : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Nathan</span>`;
+          return `
+            <div class="py-3.5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(it.name)}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${catClass}">${escapeHtml(it.category)}</span>
+                  ${payerBadge}
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">${formatCurrency(it.amount / 2)} each</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-extrabold text-sm text-slate-900 mr-1">${formatCurrency(it.amount)}</span>
+                <button onclick="window.startEdit('${it.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition" title="Edit">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button onclick="window.deleteItem('${it.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Delete">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Receipt Items
+      const receiptEl = document.getElementById('receipt-items');
+      if (data.items.length === 0) {
+        receiptEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">No items to display</div>`;
+      } else {
+        receiptEl.innerHTML = data.items.map(it => `
+          <div class="grid grid-cols-12 items-center py-2.5 text-sm">
+            <div class="col-span-6 pr-2">
+              <div class="font-semibold text-slate-900 truncate">${escapeHtml(it.name)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(it.category)} · ${it.payer === 'Bryan' ? 'Paid by Bryan' : 'Nathan'}</div>
+            </div>
+            <div class="col-span-3 text-right font-bold text-slate-800">${formatCurrency(it.amount)}</div>
+            <div class="col-span-3 text-right font-medium text-slate-500">${formatCurrency(it.amount / 2)}</div>
+          </div>`).join('');
+      }
+
+      // Receipt Totals
+      document.getElementById('receipt-gross').textContent = formatCurrency(totals.gross);
+      document.getElementById('receipt-gross-each').textContent = `${formatCurrency(totals.halfGross)} each`;
+      document.getElementById('receipt-credit').textContent = data.applyCredit ? `-${formatCurrency(totals.creditVal)}` : '$0.00';
+
+      const nathanShare = totals.nathanPaid / 2;
+      const bryanShare = totals.bryanPaid / 2;
+      const creditHalf = totals.appliedCredit / 2;
+      document.getElementById('calc-nathan-share').textContent = formatCurrency(nathanShare);
+      document.getElementById('calc-bryan-share').textContent = `-${formatCurrency(bryanShare)}`;
+      document.getElementById('calc-credit-half').textContent = `-${formatCurrency(creditHalf)}`;
+
+      const formulaLabel = document.getElementById('calc-formula-label');
+      const formulaResult = document.getElementById('calc-formula-result');
+      if (Math.abs(totals.bryanOwesNathan) < 0.005) {
+        formulaLabel.textContent = 'Settlement Balance';
+        formulaResult.textContent = '$0.00';
+      } else if (totals.bryanOwesNathan > 0) {
+        formulaLabel.textContent = 'Bryan Owes Nathan';
+        formulaResult.textContent = formatCurrency(totals.bryanOwesNathan);
+      } else {
+        formulaLabel.textContent = 'Nathan Owes Bryan';
+        formulaResult.textContent = formatCurrency(Math.abs(totals.bryanOwesNathan));
+      }
+
+      document.getElementById('split-nathan-paid').textContent = formatCurrency(totals.nathanPaid);
+      document.getElementById('split-bryan-paid').textContent = formatCurrency(totals.bryanPaid + totals.appliedCredit);
+    }
+
+    // Quick-add pills
+    document.querySelectorAll('.quick-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('item-name').value = btn.dataset.name;
+        document.getElementById('item-category').value = btn.dataset.cat;
+        document.getElementById('item-amount').focus();
+      });
+    });
+
+    // Add / Edit Expense
+    document.getElementById('expense-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('item-name').value.trim();
+      const amount = parseFloat(document.getElementById('item-amount').value);
+      const category = document.getElementById('item-category').value;
+      const payer = document.getElementById('item-payer').value;
+      if (!name || isNaN(amount) || amount <= 0) return;
+
+      const data = getCurrentData();
+      if (editingId) {
+        const idx = data.items.findIndex(x => x.id === editingId);
+        if (idx !== -1) {
+          data.items[idx] = { id: editingId, name, amount, category, payer };
+        }
+        window.cancelEdit();
+        showToast('Expense updated!');
+      } else {
+        data.items.push({ id: 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), name, amount, category, payer });
+        e.target.reset();
+        showToast('Expense added!');
+      }
+      saveState();
+      render();
+    });
+
+    window.startEdit = function(id) {
+      const data = getCurrentData();
+      const it = data.items.find(x => x.id === id);
+      if (!it) return;
+      editingId = id;
+      document.getElementById('item-name').value = it.name;
+      document.getElementById('item-amount').value = it.amount;
+      document.getElementById('item-category').value = it.category;
+      document.getElementById('item-payer').value = it.payer || 'Nathan';
+      document.getElementById('form-title').textContent = 'Edit Expense';
+      document.getElementById('submit-btn').textContent = 'Update Expense';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('item-name').focus();
+    };
+
+    window.cancelEdit = function() {
+      editingId = null;
+      document.getElementById('expense-form').reset();
+      document.getElementById('form-title').textContent = 'Add Monthly Expense';
+      document.getElementById('submit-btn').innerHTML = `<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg> Add Expense`;
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+    };
+    document.getElementById('cancel-edit-btn').addEventListener('click', window.cancelEdit);
+
+    window.deleteItem = function(id) {
+      const data = getCurrentData();
+      data.items = data.items.filter(x => x.id !== id);
+      if (editingId === id) window.cancelEdit();
+      saveState();
+      render();
+      showToast('Expense removed', '🗑️');
+    };
+
+    document.getElementById('clear-all-btn').addEventListener('click', () => {
+      const data = getCurrentData();
+      if (data.items.length === 0) return;
+      data.items = [];
+      saveState();
+      render();
+      showToast('Cleared all expenses', '🗑️');
+    });
+
+    // Month Navigation
+    document.getElementById('prev-month').addEventListener('click', () => {
+      state.currentMonth = shiftMonth(state.currentMonth, -1);
+      saveState();
+      render();
+    });
+    document.getElementById('next-month').addEventListener('click', () => {
+      state.currentMonth = shiftMonth(state.currentMonth, 1);
+      saveState();
+      render();
+    });
+
+    // Internet Credit Controls
+    document.getElementById('internet-credit-input').addEventListener('input', (e) => {
+      const data = getCurrentData();
+      data.creditAmount = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+      render();
+    });
+    document.getElementById('internet-credit-toggle').addEventListener('change', (e) => {
+      const data = getCurrentData();
+      data.applyCredit = e.target.checked;
+      saveState();
+      render();
+    });
+
+    // Save Button
+    document.getElementById('save-btn').addEventListener('click', () => saveState(true));
+
+    // Share / Import Modal
+    const shareModal = document.getElementById('share-modal');
+    document.getElementById('share-btn').addEventListener('click', () => {
+      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+      document.getElementById('share-code-output').value = 'SPLITBILLS:' + payload;
+      shareModal.classList.remove('hidden');
+      shareModal.classList.add('flex');
+    });
+    document.getElementById('close-share-modal').addEventListener('click', () => {
+      shareModal.classList.add('hidden');
+      shareModal.classList.remove('flex');
+    });
+    document.getElementById('copy-code-btn').addEventListener('click', () => {
+      const inp = document.getElementById('share-code-output');
+      inp.select();
+      document.execCommand('copy');
+      showToast('Share code copied!');
+    });
+    document.getElementById('import-code-btn').addEventListener('click', () => {
+      const raw = document.getElementById('import-code-input').value.trim();
+      if (!raw.startsWith('SPLITBILLS:')) {
+        showToast('Invalid code format', '⚠️');
+        return;
+      }
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(raw.replace('SPLITBILLS:', '')))));
+        if (decoded && decoded.months) {
+          state = decoded;
+          saveState();
+          render();
+          shareModal.classList.add('hidden');
+          shareModal.classList.remove('flex');
+          document.getElementById('import-code-input').value = '';
+          showToast('Expenses imported!');
+        }
+      } catch (e) {
+        showToast('Could not read share code', '⚠️');
+      }
+    });
+
+    // Copy Text Summary
+    document.getElementById('copy-summary-btn').addEventListener('click', () => {
+      const data = getCurrentData();
+      const t = calculateTotals(data);
+      const monthLabel = formatMonthLabel(state.currentMonth);
+      let text = `SplitBills — ${monthLabel}\nNathan and Bryan 50/50 Split\n----------------------------\n`;
+      for (const it of data.items) {
+        text += `${it.name} (${it.category}, paid by ${it.payer || 'Nathan'}): ${formatCurrency(it.amount)} (half: ${formatCurrency(it.amount / 2)})\n`;
+      }
+      text += `----------------------------\n`;
+      text += `Gross Total: ${formatCurrency(t.gross)}\n`;
+      text += `Brother's Internet Bill: ${data.applyCredit ? '-' + formatCurrency(t.creditVal) : '$0.00'}\n`;
+      text += `Net Shared Total: ${formatCurrency(t.net)}\n`;
+      if (Math.abs(t.bryanOwesNathan) < 0.005) {
+        text += `Settlement: All Settled Up ($0.00)\n`;
+      } else if (t.bryanOwesNathan > 0) {
+        text += `Settlement: Bryan owes Nathan ${formatCurrency(t.bryanOwesNathan)}\n`;
+      } else {
+        text += `Settlement: Nathan owes Bryan ${formatCurrency(Math.abs(t.bryanOwesNathan))}\n`;
+      }
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Summary copied to clipboard!');
+    });
+
+    // Print / PDF
+    document.getElementById('print-btn').addEventListener('click', () => {
+      const data = getCurrentData();
+      const t = calculateTotals(data);
+      const monthLabel = formatMonthLabel(state.currentMonth);
+      const win = window.open('', '_blank', 'width=720,height=800');
+      if (!win) {
+        showToast('Please allow popups to print', '⚠️');
+        return;
+      }
+      const rows = data.items.map(it => `
+        <tr>
+          <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+            <strong>${escapeHtml(it.name)}</strong><br/>
+            <span style="color:#64748b;font-size:12px;">${escapeHtml(it.category)} · Paid by ${it.payer || 'Nathan'}</span>
+          </td>
+          <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">${formatCurrency(it.amount)}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:right;color:#475569;">${formatCurrency(it.amount / 2)}</td>
+        </tr>`).join('');
+      const settleText = Math.abs(t.bryanOwesNathan) < 0.005
+        ? 'All Settled Up: $0.00'
+        : t.bryanOwesNathan > 0
+          ? `Bryan Owes Nathan: ${formatCurrency(t.bryanOwesNathan)}`
+          : `Nathan Owes Bryan: ${formatCurrency(Math.abs(t.bryanOwesNathan))}`;
+      win.document.write(`
+        <html><head><title>SplitBills - ${monthLabel}</title>
+        <style>body{font-family:system-ui,sans-serif;max-width:600px;margin:40px auto;color:#0f172a;padding:0 20px;}</style></head>
+        <body>
+          <h1 style="margin:0;">SplitBills — ${monthLabel}</h1>
+          <p style="color:#64748b;margin-top:4px;">Nathan and Bryan 50/50 Monthly Split</p>
+          <table style="width:100%;border-collapse:collapse;margin-top:20px;">
+            <thead><tr style="border-bottom:2px solid #0f172a;text-align:left;font-size:12px;text-transform:uppercase;">
+              <th style="padding-bottom:6px;">Item</th><th style="padding-bottom:6px;text-align:right;">Total</th><th style="padding-bottom:6px;text-align:right;">÷ 2</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div style="margin-top:20px;font-size:14px;line-height:1.8;">
+            <div style="display:flex;justify-content:space-between;"><span>1. Gross Subtotal:</span><strong>${formatCurrency(t.gross)}</strong></div>
+            <div style="display:flex;justify-content:space-between;color:#059669;"><span>2. Minus Brother's Internet Bill:</span><strong>${data.applyCredit ? '-' + formatCurrency(t.creditVal) : '$0.00'}</strong></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px dashed #cbd5e1;padding-top:6px;"><span>3. Net Shared Total:</span><strong>${formatCurrency(t.net)}</strong></div>
+          </div>
+          <div style="margin-top:20px;background:#eef2ff;padding:16px;border-radius:12px;font-size:18px;font-weight:bold;color:#3730a3;text-align:center;">
+            ${settleText}
+          </div>
+          <script>window.onload=function(){window.print();};<\/script>
+        </body></html>`);
+      win.document.close();
+    });
+
+    // Initial render
+    render();
+  </script>
+
+  <!-- Firebase Real-Time Cloud Sync (Isolated Module) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const syncDot = document.getElementById('sync-dot');
+    const syncText = document.getElementById('sync-text');
+
+    function setSyncUI(status, text) {
+      if (!syncDot || !syncText) return;
+      syncText.textContent = text;
+      if (status === 'live') {
+        syncDot.className = 'h-2 w-2 rounded-full bg-emerald-500 animate-pulse';
+        syncText.className = 'text-emerald-700';
+      } else if (status === 'saving') {
+        syncDot.className = 'h-2 w-2 rounded-full bg-indigo-500';
+        syncText.className = 'text-indigo-700';
+      } else {
+        syncDot.className = 'h-2 w-2 rounded-full bg-slate-400';
+        syncText.className = 'text-slate-500';
+      }
+    }
+
+    let db = null;
+    let docRef = null;
+    let isCloudReady = false;
+    let ignoreNextSnapshot = false;
+
+    window.pushStateToCloud = async function(currentState, showNotice = false) {
+      if (!isCloudReady || !docRef) {
+        if (showNotice) showToast('Saved locally (offline)');
+        return;
+      }
+      try {
+        setSyncUI('saving', 'Syncing...');
+        ignoreNextSnapshot = true;
+        await setDoc(docRef, {
+          months: JSON.parse(JSON.stringify(currentState.months || {})),
+          updatedAt: Date.now()
+        }, { merge: true });
+        setSyncUI('live', 'Live Sync');
+        if (showNotice) showToast('Saved & synced to cloud!');
+      } catch (err) {
+        console.error('Cloud save error:', err);
+        setSyncUI('offline', 'Local Only');
+        if (showNotice) showToast('Saved locally', '⚠️');
+      } finally {
+        setTimeout(() => { ignoreNextSnapshot = false; }, 400);
+      }
+    };
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          setSyncUI('offline', 'Local Only');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        if (!auth.currentUser) {
+          setSyncUI('offline', 'Local Only');
+          return;
+        }
+
+        docRef = doc(db, 'artifacts', appId, 'public', 'data', 'splitbills', 'shared_ledger');
+        isCloudReady = true;
+
+        onSnapshot(
+          docRef,
+          (snap) => {
+            setSyncUI('live', 'Live Sync');
+            if (ignoreNextSnapshot) return;
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data && data.months) {
+                window.applyCloudState({
+                  currentMonth: window.state?.currentMonth,
+                  months: data.months
+                });
+              }
+            } else {
+              // Seed cloud document with current state on first connection
+              if (window.state) {
+                window.pushStateToCloud(window.state, false);
+              }
+            }
+          },
+          (error) => {
+            console.error('Sync listener error:', error);
+            setSyncUI('offline', 'Local Only');
+          }
+        );
+      } catch (e) {
+        console.error('Cloud sync init error:', e);
+        setSyncUI('offline', 'Local Only');
+      }
+    }
+
+    initCloudSync();
+  </script>
+</body>
+</html>
