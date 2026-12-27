@@ -334,6 +334,9 @@
               <p class="mt-2.5 text-center text-[11px] font-medium text-indigo-700/80">
                 Total household spend (incl. internet): <span id="household-total-spend" class="font-bold text-indigo-900">$0.00</span>
               </p>
+              <p class="mt-0.5 text-center text-[11px] font-medium text-indigo-700/70">
+                Each person's share (÷ 2): <span id="household-total-each" class="font-bold text-indigo-900">$0.00</span>
+              </p>
             </div>
 
             <!-- Action Buttons -->
@@ -662,6 +665,7 @@
       document.getElementById('split-nathan-paid').textContent = formatCurrency(totals.nathanPaid);
       document.getElementById('split-bryan-paid').textContent = formatCurrency(totals.bryanPaid + totals.appliedCredit);
       document.getElementById('household-total-spend').textContent = formatCurrency(totals.gross + totals.appliedCredit);
+      document.getElementById('household-total-each').textContent = formatCurrency((totals.gross + totals.appliedCredit) / 2);
     }
 
     // Quick-add pills
