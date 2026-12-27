@@ -593,20 +593,29 @@
       if (data.items.length === 0) {
         listEl.innerHTML = `<div class="py-10 text-center text-sm text-slate-400">No expenses added for ${monthLabel} yet. Add your first bill above!</div>`;
       } else {
-        listEl.innerHTML = data.items.map(it => {
+        listEl.innerHTML = data.items.map((it, idx) => {
           const catClass = CAT_BADGES[it.category] || CAT_BADGES['Other'];
           const payerBadge = it.payer === 'Bryan'
             ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Paid by Bryan</span>`
             : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Nathan</span>`;
           return `
-            <div class="py-3.5 flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(it.name)}</span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${catClass}">${escapeHtml(it.category)}</span>
-                  ${payerBadge}
+            <div class="expense-row py-3.5 flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing rounded-lg transition-colors" draggable="true" data-index="${idx}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-slate-300 hover:text-slate-500 shrink-0 select-none" title="Drag to reorder">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
+                    <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
+                    <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
+                  </svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(it.name)}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${catClass}">${escapeHtml(it.category)}</span>
+                    ${payerBadge}
+                  </div>
+                  <p class="text-xs text-slate-400 mt-0.5">${formatCurrency(it.amount / 2)} each</p>
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">${formatCurrency(it.amount / 2)} each</p>
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <span class="font-extrabold text-sm text-slate-900 mr-1">${formatCurrency(it.amount)}</span>
@@ -619,6 +628,53 @@
               </div>
             </div>`;
         }).join('');
+
+        // Wire up drag-and-drop reordering
+        let draggedIndex = null;
+        listEl.querySelectorAll('.expense-row').forEach(row => {
+          row.addEventListener('dragstart', (e) => {
+            draggedIndex = Number(row.dataset.index);
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(draggedIndex));
+            setTimeout(() => row.classList.add('opacity-40'), 0);
+          });
+
+          row.addEventListener('dragend', () => {
+            row.classList.remove('opacity-40');
+            listEl.querySelectorAll('.expense-row').forEach(r => {
+              r.classList.remove('bg-indigo-50/70', 'ring-2', 'ring-indigo-400/50');
+            });
+          });
+
+          row.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const targetIndex = Number(row.dataset.index);
+            if (draggedIndex !== null && targetIndex !== draggedIndex) {
+              row.classList.add('bg-indigo-50/70', 'ring-2', 'ring-indigo-400/50');
+            }
+          });
+
+          row.addEventListener('dragleave', () => {
+            row.classList.remove('bg-indigo-50/70', 'ring-2', 'ring-indigo-400/50');
+          });
+
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            row.classList.remove('bg-indigo-50/70', 'ring-2', 'ring-indigo-400/50');
+            const targetIndex = Number(row.dataset.index);
+            if (draggedIndex === null || draggedIndex === targetIndex) return;
+
+            const currentData = getCurrentData();
+            const [movedItem] = currentData.items.splice(draggedIndex, 1);
+            currentData.items.splice(targetIndex, 0, movedItem);
+            draggedIndex = null;
+
+            saveState();
+            render();
+            showToast('Order updated!', '↕️');
+          });
+        });
       }
 
       // Receipt Items
