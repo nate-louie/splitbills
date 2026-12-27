@@ -322,13 +322,25 @@
                 <span id="receipt-settlement-amount" class="text-xl font-extrabold text-indigo-700">$0.00</span>
               </div>
               <div class="grid grid-cols-2 gap-2.5">
-                <div class="rounded-lg border border-indigo-100 bg-white px-3 py-2">
-                  <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Nathan Paid</p>
+                <div class="group relative rounded-lg border border-indigo-100 bg-white px-3 py-2 cursor-help transition hover:border-indigo-300">
+                  <div class="flex items-center justify-between">
+                    <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Nathan Paid</p>
+                    <svg class="h-3 w-3 text-slate-300 group-hover:text-indigo-400 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  </div>
                   <p id="split-nathan-paid" class="text-sm font-extrabold text-slate-900">$0.00</p>
+                  <div id="tooltip-nathan" class="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute bottom-full left-0 z-30 mb-2 w-60 rounded-xl bg-slate-900 p-3 text-xs text-white shadow-xl transition-all duration-150">
+                    <!-- Populated by JS -->
+                  </div>
                 </div>
-                <div class="rounded-lg border border-indigo-100 bg-white px-3 py-2">
-                  <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bryan Paid (+Credit)</p>
+                <div class="group relative rounded-lg border border-indigo-100 bg-white px-3 py-2 cursor-help transition hover:border-indigo-300">
+                  <div class="flex items-center justify-between">
+                    <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bryan Paid (+Credit)</p>
+                    <svg class="h-3 w-3 text-slate-300 group-hover:text-indigo-400 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  </div>
                   <p id="split-bryan-paid" class="text-sm font-extrabold text-slate-900">$0.00</p>
+                  <div id="tooltip-bryan" class="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute bottom-full right-0 z-30 mb-2 w-60 rounded-xl bg-slate-900 p-3 text-xs text-white shadow-xl transition-all duration-150">
+                    <!-- Populated by JS -->
+                  </div>
                 </div>
               </div>
               <p class="mt-2.5 text-center text-[11px] font-medium text-indigo-700/80">
@@ -722,258 +734,37 @@
       document.getElementById('split-bryan-paid').textContent = formatCurrency(totals.bryanPaid + totals.appliedCredit);
       document.getElementById('household-total-spend').textContent = formatCurrency(totals.gross + totals.appliedCredit);
       document.getElementById('household-total-each').textContent = formatCurrency((totals.gross + totals.appliedCredit) / 2);
-    }
 
-    // Quick-add pills
-    document.querySelectorAll('.quick-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.getElementById('item-name').value = btn.dataset.name;
-        document.getElementById('item-category').value = btn.dataset.cat;
-        document.getElementById('item-amount').focus();
-      });
-    });
+      // Populate hover breakdown tooltips for Nathan Paid & Bryan Paid (+Credit)
+      const nathanItems = data.items.filter(it => (it.payer || 'Nathan') === 'Nathan');
+      const bryanItems = data.items.filter(it => it.payer === 'Bryan');
 
-    // Add / Edit Expense
-    document.getElementById('expense-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = document.getElementById('item-name').value.trim();
-      const amount = parseFloat(document.getElementById('item-amount').value);
-      const category = document.getElementById('item-category').value;
-      const payer = document.getElementById('item-payer').value;
-      if (!name || isNaN(amount) || amount <= 0) return;
-
-      const data = getCurrentData();
-      if (editingId) {
-        const idx = data.items.findIndex(x => x.id === editingId);
-        if (idx !== -1) {
-          data.items[idx] = { id: editingId, name, amount, category, payer };
-        }
-        window.cancelEdit();
-        showToast('Expense updated!');
-      } else {
-        data.items.push({ id: 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), name, amount, category, payer });
-        e.target.reset();
-        showToast('Expense added!');
-      }
-      saveState();
-      render();
-    });
-
-    window.startEdit = function(id) {
-      const data = getCurrentData();
-      const it = data.items.find(x => x.id === id);
-      if (!it) return;
-      editingId = id;
-      document.getElementById('item-name').value = it.name;
-      document.getElementById('item-amount').value = it.amount;
-      document.getElementById('item-category').value = it.category;
-      document.getElementById('item-payer').value = it.payer || 'Nathan';
-      document.getElementById('form-title').textContent = 'Edit Expense';
-      document.getElementById('submit-btn').textContent = 'Update Expense';
-      document.getElementById('cancel-edit-btn').classList.remove('hidden');
-      document.getElementById('item-name').focus();
-    };
-
-    window.cancelEdit = function() {
-      editingId = null;
-      document.getElementById('expense-form').reset();
-      document.getElementById('form-title').textContent = 'Add Monthly Expense';
-      document.getElementById('submit-btn').innerHTML = `<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg> Add Expense`;
-      document.getElementById('cancel-edit-btn').classList.add('hidden');
-    };
-    document.getElementById('cancel-edit-btn').addEventListener('click', window.cancelEdit);
-
-    window.deleteItem = function(id) {
-      const data = getCurrentData();
-      data.items = data.items.filter(x => x.id !== id);
-      if (editingId === id) window.cancelEdit();
-      saveState();
-      render();
-      showToast('Expense removed', '🗑️');
-    };
-
-    document.getElementById('clear-all-btn').addEventListener('click', () => {
-      const data = getCurrentData();
-      if (data.items.length === 0) return;
-      data.items = [];
-      saveState();
-      render();
-      showToast('Cleared all expenses', '🗑️');
-    });
-
-    // Month Navigation
-    document.getElementById('prev-month').addEventListener('click', () => {
-      state.currentMonth = shiftMonth(state.currentMonth, -1);
-      saveState();
-      render();
-    });
-    document.getElementById('next-month').addEventListener('click', () => {
-      state.currentMonth = shiftMonth(state.currentMonth, 1);
-      saveState();
-      render();
-    });
-
-    // Internet Credit Controls
-    document.getElementById('internet-credit-input').addEventListener('input', (e) => {
-      const data = getCurrentData();
-      data.creditAmount = Math.max(0, parseFloat(e.target.value) || 0);
-      saveState();
-      render();
-    });
-    document.getElementById('internet-credit-toggle').addEventListener('change', (e) => {
-      const data = getCurrentData();
-      data.applyCredit = e.target.checked;
-      saveState();
-      render();
-    });
-
-    // Save Button
-    document.getElementById('save-btn').addEventListener('click', () => saveState(true));
-
-    // Share / Import Modal
-    const shareModal = document.getElementById('share-modal');
-    document.getElementById('share-btn').addEventListener('click', () => {
-      const payload = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
-      document.getElementById('share-code-output').value = 'SPLITBILLS:' + payload;
-      shareModal.classList.remove('hidden');
-      shareModal.classList.add('flex');
-    });
-    document.getElementById('close-share-modal').addEventListener('click', () => {
-      shareModal.classList.add('hidden');
-      shareModal.classList.remove('flex');
-    });
-    document.getElementById('copy-code-btn').addEventListener('click', () => {
-      const inp = document.getElementById('share-code-output');
-      inp.select();
-      document.execCommand('copy');
-      showToast('Share code copied!');
-    });
-    document.getElementById('import-code-btn').addEventListener('click', () => {
-      const raw = document.getElementById('import-code-input').value.trim();
-      if (!raw.startsWith('SPLITBILLS:')) {
-        showToast('Invalid code format', '⚠️');
-        return;
-      }
-      try {
-        const decoded = JSON.parse(decodeURIComponent(escape(atob(raw.replace('SPLITBILLS:', '')))));
-        if (decoded && decoded.months) {
-          state = decoded;
-          saveState();
-          render();
-          shareModal.classList.add('hidden');
-          shareModal.classList.remove('flex');
-          document.getElementById('import-code-input').value = '';
-          showToast('Expenses imported!');
-        }
-      } catch (e) {
-        showToast('Could not read share code', '⚠️');
-      }
-    });
-
-    // Copy Text Summary
-    document.getElementById('copy-summary-btn').addEventListener('click', () => {
-      const data = getCurrentData();
-      const t = calculateTotals(data);
-      const monthLabel = formatMonthLabel(state.currentMonth);
-      let text = `SplitBills — ${monthLabel}\nNathan and Bryan 50/50 Split\n----------------------------\n`;
-      for (const it of data.items) {
-        text += `${it.name} (${it.category}, paid by ${it.payer || 'Nathan'}): ${formatCurrency(it.amount)} (half: ${formatCurrency(it.amount / 2)})\n`;
-      }
-      text += `----------------------------\n`;
-      text += `Gross Total: ${formatCurrency(t.gross)}\n`;
-      text += `Brother's Internet Bill: ${data.applyCredit ? '-' + formatCurrency(t.creditVal) : '$0.00'}\n`;
-      text += `Net Shared Total: ${formatCurrency(t.net)}\n`;
-      if (Math.abs(t.bryanOwesNathan) < 0.005) {
-        text += `Settlement: All Settled Up ($0.00)\n`;
-      } else if (t.bryanOwesNathan > 0) {
-        text += `Settlement: Bryan owes Nathan ${formatCurrency(t.bryanOwesNathan)}\n`;
-      } else {
-        text += `Settlement: Nathan owes Bryan ${formatCurrency(Math.abs(t.bryanOwesNathan))}\n`;
+      const nathanTooltipEl = document.getElementById('tooltip-nathan');
+      if (nathanTooltipEl) {
+        const rows = nathanItems.length
+          ? nathanItems.map(it => `<div class="flex justify-between gap-2"><span class="truncate text-slate-300">${escapeHtml(it.name)}</span><span class="font-semibold shrink-0">${formatCurrency(it.amount)}</span></div>`).join('')
+          : `<div class="text-slate-400 italic">No items paid</div>`;
+        nathanTooltipEl.innerHTML = `
+          <div class="font-bold text-indigo-300 uppercase tracking-wider text-[10px] mb-1.5">Nathan's Paid Items</div>
+          <div class="space-y-1 max-h-40 overflow-y-auto">${rows}</div>
+          <div class="mt-2 pt-1.5 border-t border-slate-700 flex justify-between font-bold">
+            <span>Total</span><span>${formatCurrency(totals.nathanPaid)}</span>
+          </div>`;
       }
 
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('Summary copied to clipboard!');
-    });
-
-    // Print / PDF
-    document.getElementById('print-btn').addEventListener('click', () => {
-      const data = getCurrentData();
-      const t = calculateTotals(data);
-      const monthLabel = formatMonthLabel(state.currentMonth);
-      const win = window.open('', '_blank', 'width=720,height=800');
-      if (!win) {
-        showToast('Please allow popups to print', '⚠️');
-        return;
-      }
-      const rows = data.items.map(it => `
-        <tr>
-          <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
-            <strong>${escapeHtml(it.name)}</strong><br/>
-            <span style="color:#64748b;font-size:12px;">${escapeHtml(it.category)} · Paid by ${it.payer || 'Nathan'}</span>
-          </td>
-          <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:bold;">${formatCurrency(it.amount)}</td>
-          <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;text-align:right;color:#475569;">${formatCurrency(it.amount / 2)}</td>
-        </tr>`).join('');
-      const settleText = Math.abs(t.bryanOwesNathan) < 0.005
-        ? 'All Settled Up: $0.00'
-        : t.bryanOwesNathan > 0
-          ? `Bryan Owes Nathan: ${formatCurrency(t.bryanOwesNathan)}`
-          : `Nathan Owes Bryan: ${formatCurrency(Math.abs(t.bryanOwesNathan))}`;
-      win.document.write(`
-        <html><head><title>SplitBills - ${monthLabel}</title>
-        <style>body{font-family:system-ui,sans-serif;max-width:600px;margin:40px auto;color:#0f172a;padding:0 20px;}</style></head>
-        <body>
-          <h1 style="margin:0;">SplitBills — ${monthLabel}</h1>
-          <p style="color:#64748b;margin-top:4px;">Nathan and Bryan 50/50 Monthly Split</p>
-          <table style="width:100%;border-collapse:collapse;margin-top:20px;">
-            <thead><tr style="border-bottom:2px solid #0f172a;text-align:left;font-size:12px;text-transform:uppercase;">
-              <th style="padding-bottom:6px;">Item</th><th style="padding-bottom:6px;text-align:right;">Total</th><th style="padding-bottom:6px;text-align:right;">÷ 2</th>
-            </tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <div style="margin-top:20px;font-size:14px;line-height:1.8;">
-            <div style="display:flex;justify-content:space-between;"><span>1. Gross Subtotal:</span><strong>${formatCurrency(t.gross)}</strong></div>
-            <div style="display:flex;justify-content:space-between;color:#059669;"><span>2. Minus Brother's Internet Bill:</span><strong>${data.applyCredit ? '-' + formatCurrency(t.creditVal) : '$0.00'}</strong></div>
-            <div style="display:flex;justify-content:space-between;border-top:1px dashed #cbd5e1;padding-top:6px;"><span>3. Net Shared Total:</span><strong>${formatCurrency(t.net)}</strong></div>
-          </div>
-          <div style="margin-top:20px;background:#eef2ff;padding:16px;border-radius:12px;font-size:18px;font-weight:bold;color:#3730a3;text-align:center;">
-            ${settleText}
-          </div>
-          <script>window.onload=function(){window.print();};<\/script>
-        </body></html>`);
-      win.document.close();
-    });
-
-    // Initial render
-    render();
-  </script>
-
-  <!-- Firebase Real-Time Cloud Sync (Isolated Module) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    const syncDot = document.getElementById('sync-dot');
-    const syncText = document.getElementById('sync-text');
-
-    function setSyncUI(status, text) {
-      if (!syncDot || !syncText) return;
-      syncText.textContent = text;
-      if (status === 'live') {
-        syncDot.className = 'h-2 w-2 rounded-full bg-emerald-500 animate-pulse';
-        syncText.className = 'text-emerald-700';
-      } else if (status === 'saving') {
-        syncDot.className = 'h-2 w-2 rounded-full bg-indigo-500';
-        syncText.className = 'text-indigo-700';
-      } else {
-        syncDot.className = 'h-2 w-2 rounded-full bg-slate-400';
-        syncText.className = 'text-slate-500';
+      const bryanTooltipEl = document.getElementById('tooltip-bryan');
+      if (bryanTooltipEl) {
+        const rows = bryanItems.map(it => `<div class="flex justify-between gap-2"><span class="truncate text-slate-300">${escapeHtml(it.name)}</span><span class="font-semibold shrink-0">${formatCurrency(it.amount)}</span></div>`).join('');
+        const creditRow = totals.appliedCredit > 0
+          ? `<div class="flex justify-between gap-2 text-emerald-300"><span class="truncate">Internet Credit</span><span class="font-semibold shrink-0">+${formatCurrency(totals.appliedCredit)}</span></div>`
+          : '';
+        const body = (rows || creditRow) ? `${rows}${creditRow}` : `<div class="text-slate-400 italic">No items or credit</div>`;
+        bryanTooltipEl.innerHTML = `
+          <div class="font-bold text-emerald-300 uppercase tracking-wider text-[10px] mb-1.5">Bryan's Paid Items</div>
+          <div class="space-y-1 max-h-40 overflow-y-auto">${body}</div>
+          <div class="mt-2 pt-1.5 border-t border-slate-700 flex justify-between font-bold">
+            <span>Total</span><span>${formatCurrency(totals.bryanPaid + totals.appliedCredit)}</span>
+          </div>`;
       }
     }
 
